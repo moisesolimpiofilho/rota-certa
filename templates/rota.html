@@ -9,36 +9,36 @@
 <!-- Formulário de cadastro -->
 <section class="card" id="secao-cadastro">
   <div class="card-header">
-  <h2>Adicionar entrega</h2>
-  <button type="button" class="btn-toggle" id="btn-toggle-cadastro"
+    <h2>Adicionar entrega</h2>
+    <button type="button" class="btn-toggle" id="btn-toggle-cadastro"
             onclick="toggleCadastro()" aria-label="Recolher formulário">▲</button>
-</div>
+  </div>
 
-<div id="conteudo-cadastro">
-  <form id="form-entrega" onsubmit="adicionarEntrega(event)">
-    <label>CEP</label>
-    <div class="linha">
-      <input type="text" id="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" required>
-      <button type="button" class="btn btn-secundario" onclick="buscarCep()">Buscar</button>
-    </div>
+  <div id="conteudo-cadastro">
+    <form id="form-entrega" onsubmit="adicionarEntrega(event)">
+      <label>CEP</label>
+      <div class="linha">
+        <input type="text" id="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" required>
+        <button type="button" class="btn btn-secundario" onclick="buscarCep()">Buscar</button>
+      </div>
 
-    <label>Rua</label>
-    <input type="text" id="rua" readonly>
+      <label>Rua</label>
+      <input type="text" id="rua" readonly>
 
-    <label>Bairro</label>
-    <input type="text" id="bairro" readonly>
+      <label>Bairro</label>
+      <input type="text" id="bairro" readonly>
 
-    <label>Cidade / UF</label>
-    <input type="text" id="cidade" readonly>
+      <label>Cidade / UF</label>
+      <input type="text" id="cidade" readonly>
 
-    <label>Número</label>
-    <input type="text" id="numero" inputmode="numeric" placeholder="123" required>
+      <label>Número</label>
+      <input type="text" id="numero" inputmode="numeric" placeholder="123" required>
 
-    <label>Número do pacote</label>
-    <input type="text" id="pacote" placeholder="Ex.: 001" required>
+      <label>Número do pacote</label>
+      <input type="text" id="pacote" placeholder="Ex.: 001" required>
 
-    <button type="submit" class="btn btn-primary">➕ Adicionar entrega</button>
-  </form>
+      <button type="submit" class="btn btn-primary">➕ Adicionar entrega</button>
+    </form>
   </div>
 </section>
 
@@ -50,7 +50,7 @@
 
 <!-- Botão otimizar -->
 <div class="barra-inferior">
-  <button class="btn btn-primary btn-big" onclick="otimizarRota()">🧭 Otimizar rota</button>
+  <button class="btn btn-primary btn-big" onclick="otimizarRota(event)">🧭 Otimizar rota</button>
   <button class="btn btn-secundario" onclick="finalizarRota()">✔ Finalizar rota</button>
 </div>
 
@@ -59,23 +59,6 @@
 {% block scripts %}
 <script>
 let rotaAtual = null;
-
-// ---------- Colapsar formulário ----------
-function toggleCadastro() {
-  const conteudo = document.getElementById("conteudo-cadastro");
-  const btn = document.getElementById("btn-toggle-cadastro");
-  const recolhido = conteudo.classList.toggle("recolhido");
-  btn.textContent = recolhido ? "▼" : "▲";
-  localStorage.setItem("cadastroRecolhido", recolhido ? "1" : "0");
-}
-
-// Ao carregar, respeita o estado salvo
-function aplicarEstadoCadastro() {
-  if (localStorage.getItem("cadastroRecolhido") === "1") {
-    document.getElementById("conteudo-cadastro").classList.add("recolhido");
-    document.getElementById("btn-toggle-cadastro").textContent = "▼";
-  }
-}
 
 // ---------- utilidades ----------
 function getRotas() {
@@ -112,6 +95,22 @@ function renderInfo() {
   document.getElementById("info-rota").textContent = "Iniciada em: " + txt;
 }
 
+// ---------- Colapsar formulário ----------
+function toggleCadastro() {
+  const conteudo = document.getElementById("conteudo-cadastro");
+  const btn = document.getElementById("btn-toggle-cadastro");
+  const recolhido = conteudo.classList.toggle("recolhido");
+  btn.textContent = recolhido ? "▼" : "▲";
+  localStorage.setItem("cadastroRecolhido", recolhido ? "1" : "0");
+}
+
+function aplicarEstadoCadastro() {
+  if (localStorage.getItem("cadastroRecolhido") === "1") {
+    document.getElementById("conteudo-cadastro").classList.add("recolhido");
+    document.getElementById("btn-toggle-cadastro").textContent = "▼";
+  }
+}
+
 // ---------- CEP ----------
 async function buscarCep() {
   const cep = document.getElementById("cep").value.replace(/\D/g, "");
@@ -137,7 +136,7 @@ function adicionarEntrega(e) {
 
   if (!rua || !numero || !pacote) { alert("Preencha todos os campos"); return; }
 
-  const enderecoCompleto = `${rua}, ${numero} - ${bairro}, ${cidade}, CEP ${cep}`;
+  const enderecoCompleto = `${rua}, ${numero} - ${bairro}, ${cidade}`;
 
   const entrega = {
     id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -150,18 +149,15 @@ function adicionarEntrega(e) {
   rotaAtual.entregas.push(entrega);
   salvarRotaAtual();
 
-  // limpa form
   document.getElementById("form-entrega").reset();
   document.getElementById("cep").focus();
 
   renderEntregas();
-  // geocodifica em background (opcional, para otimização)
-  geocodificarEntrega(entrega);
+  geocodificarEntrega(entrega).then(() => renderEntregas());
 }
 
-// ---------- Geocodificação (Nominatim) ----------
+// ---------- Geocodificação via backend com fallback ----------
 async function geocodificarEntrega(entrega) {
-  // Tenta do mais específico ao mais genérico
   const tentativas = [
     `${entrega.rua}, ${entrega.numero} - ${entrega.bairro}, ${entrega.cidade}`,
     `${entrega.rua}, ${entrega.bairro}, ${entrega.cidade}`,
@@ -177,7 +173,6 @@ async function geocodificarEntrega(entrega) {
       if (resp.ok && data.lat && data.lon) {
         entrega.lat = data.lat;
         entrega.lon = data.lon;
-        entrega.geoPrecisao = endereco === tentativas[0] ? "exata" : "aproximada";
         salvarRotaAtual();
         return true;
       }
@@ -186,14 +181,6 @@ async function geocodificarEntrega(entrega) {
     }
   }
   return false;
-}
-
-async function retentarGeo(id) {
-  const e = rotaAtual.entregas.find(x => x.id === id);
-  if (!e) return;
-  const ok = await geocodificarEntrega(e);
-  if (ok) renderEntregas();
-  else alert("Endereço não localizado. Verifique os dados.");
 }
 
 // ---------- Render lista ----------
@@ -241,12 +228,19 @@ function cardEntrega(e, num) {
   `;
 }
 
+async function retentarGeo(id) {
+  const e = rotaAtual.entregas.find(x => x.id === id);
+  if (!e) return;
+  const ok = await geocodificarEntrega(e);
+  if (ok) renderEntregas();
+  else alert("Endereço não localizado. Verifique os dados.");
+}
+
 // ---------- Concluir ----------
 function concluir(id) {
   const e = rotaAtual.entregas.find(x => x.id === id);
   if (!e) return;
   e.concluida = true;
-  // joga para o final da fila (maior ordem)
   const maxOrdem = Math.max(...rotaAtual.entregas.map(x => x.ordem));
   e.ordem = maxOrdem + 1;
   salvarRotaAtual();
@@ -254,7 +248,7 @@ function concluir(id) {
 }
 
 // ---------- Otimizar (nearest neighbor) ----------
-async function otimizarRota() {
+async function otimizarRota(ev) {
   const pendentes = rotaAtual.entregas.filter(e => !e.concluida);
 
   if (pendentes.length < 2) {
@@ -262,26 +256,27 @@ async function otimizarRota() {
     return;
   }
 
-  // Re-geocodifica as que ainda não têm coordenadas
   const semGeo = pendentes.filter(e => !e.lat || !e.lon);
   if (semGeo.length > 0) {
-    const btn = event.target;
-    const textoOriginal = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = "Localizando endereços...";
-
-    for (let i = 0; i < semGeo.length; i++) {
-      btn.textContent = `Localizando ${i + 1}/${semGeo.length}...`;
-      await geocodificarEntrega(semGeo[i]);
-      // Nominatim: 1 req/s. Pequena pausa para respeitar política
-      await new Promise(r => setTimeout(r, 1100));
+    const btn = ev && ev.target ? ev.target : null;
+    let textoOriginal = "";
+    if (btn) {
+      textoOriginal = btn.textContent;
+      btn.disabled = true;
     }
 
-    btn.disabled = false;
-    btn.textContent = textoOriginal;
+    for (let i = 0; i < semGeo.length; i++) {
+      if (btn) btn.textContent = `Localizando ${i + 1}/${semGeo.length}...`;
+      await geocodificarEntrega(semGeo[i]);
+      await new Promise(r => setTimeout(r, 1100)); // respeita limite Nominatim
+    }
+
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = textoOriginal;
+    }
   }
 
-  // Verifica de novo após tentativa
   const comGeo = rotaAtual.entregas.filter(e => !e.concluida && e.lat && e.lon);
   if (comGeo.length < 2) {
     alert(
@@ -292,7 +287,6 @@ async function otimizarRota() {
     return;
   }
 
-  // Nearest neighbor
   const naoVisitados = [...comGeo];
   const ordem = [];
   let atual = naoVisitados.shift();
@@ -309,7 +303,6 @@ async function otimizarRota() {
     ordem.push(atual);
   }
 
-  // Aplica nova ordem
   ordem.forEach((e, i) => { e.ordem = i; });
   const concluidas = rotaAtual.entregas.filter(e => e.concluida);
   const semGeoFinal = rotaAtual.entregas.filter(e => !e.concluida && (!e.lat || !e.lon));
@@ -328,7 +321,6 @@ async function otimizarRota() {
 }
 
 function distancia(a, b) {
-  // distância euclidiana aproximada (suficiente para ordenação)
   const dy = (a.lat - b.lat) * 111;
   const dx = (a.lon - b.lon) * 111 * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180);
   return Math.sqrt(dx * dx + dy * dy);
