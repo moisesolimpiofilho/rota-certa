@@ -15,7 +15,20 @@ html, body {
   box-shadow: 0 2px 6px rgba(0,0,0,.15);
 }
 .topbar h1 { font-size: 17px; margin: 0; font-weight: 600; }
-.topbar .back { color: #fff; text-decoration: none; font-size: 22px; width: 24px; }
+.topbar .back {
+  color: #fff;
+  text-decoration: none;
+  font-size: 30px;
+  line-height: 1;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  margin-left: -8px;
+}
+.topbar .back:active { background: rgba(255,255,255,.15); }
 
 .container { padding: 16px; padding-bottom: 120px; max-width: 640px; margin: 0 auto; }
 
@@ -94,3 +107,37 @@ form button[type=submit] { margin-top: 16px; width: 100%; }
 .barra-inferior .btn-big { padding: 14px; }
 
 .tag-pend { font-size: 12px; color: #c47a00; font-weight: 600; }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.card-header h2 { margin: 0; }
+
+.btn-toggle {
+  background: #eef0f5;
+  border: none;
+  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+  color: #333;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-toggle:active { background: #dfe3ea; }
+
+#conteudo-cadastro {
+  overflow: hidden;
+  transition: max-height .25s ease, opacity .2s ease;
+  max-height: 800px;   /* valor grande o suficiente para o form inteiro */
+  opacity: 1;
+}
+#conteudo-cadastro.recolhido {
+  max-height: 0;
+  opacity: 0;
+}

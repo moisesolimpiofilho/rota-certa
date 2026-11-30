@@ -8,7 +8,13 @@
 
 <!-- Formulário de cadastro -->
 <section class="card" id="secao-cadastro">
+  <div class="card-header">
   <h2>Adicionar entrega</h2>
+  <button type="button" class="btn-toggle" id="btn-toggle-cadastro"
+            onclick="toggleCadastro()" aria-label="Recolher formulário">▲</button>
+</div>
+
+<div id="conteudo-cadastro">
   <form id="form-entrega" onsubmit="adicionarEntrega(event)">
     <label>CEP</label>
     <div class="linha">
@@ -33,6 +39,7 @@
 
     <button type="submit" class="btn btn-primary">➕ Adicionar entrega</button>
   </form>
+  </div>
 </section>
 
 <!-- Lista de entregas -->
@@ -52,6 +59,23 @@
 {% block scripts %}
 <script>
 let rotaAtual = null;
+
+// ---------- Colapsar formulário ----------
+function toggleCadastro() {
+  const conteudo = document.getElementById("conteudo-cadastro");
+  const btn = document.getElementById("btn-toggle-cadastro");
+  const recolhido = conteudo.classList.toggle("recolhido");
+  btn.textContent = recolhido ? "▼" : "▲";
+  localStorage.setItem("cadastroRecolhido", recolhido ? "1" : "0");
+}
+
+// Ao carregar, respeita o estado salvo
+function aplicarEstadoCadastro() {
+  if (localStorage.getItem("cadastroRecolhido") === "1") {
+    document.getElementById("conteudo-cadastro").classList.add("recolhido");
+    document.getElementById("btn-toggle-cadastro").textContent = "▼";
+  }
+}
 
 // ---------- utilidades ----------
 function getRotas() {
@@ -79,6 +103,7 @@ function carregar() {
   }
   renderInfo();
   renderEntregas();
+  aplicarEstadoCadastro();
 }
 
 function renderInfo() {
