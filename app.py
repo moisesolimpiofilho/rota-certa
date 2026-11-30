@@ -50,7 +50,6 @@ def geocode():
                 "q": endereco,
                 "format": "json",
                 "limit": 1,
-                "countrycodes": "br",
             },
             headers=NOMINATIM_HEADERS,
             timeout=10,

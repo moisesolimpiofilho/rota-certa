@@ -136,22 +136,31 @@ function adicionarEntrega(e) {
 
 // ---------- Geocodificação (Nominatim) ----------
 async function geocodificarEntrega(entrega) {
-  try {
-    const url = `/api/geocode?q=${encodeURIComponent(entrega.enderecoCompleto + ", Brasil")}`;
-    const resp = await fetch(url);
-    const data = await resp.json();
-    if (resp.ok && data.lat && data.lon) {
-      entrega.lat = data.lat;
-      entrega.lon = data.lon;
-      salvarRotaAtual();
-      return true;
+  // Tenta do mais específico ao mais genérico
+  const tentativas = [
+    `${entrega.rua}, ${entrega.numero} - ${entrega.bairro}, ${entrega.cidade}`,
+    `${entrega.rua}, ${entrega.bairro}, ${entrega.cidade}`,
+    `${entrega.bairro}, ${entrega.cidade}`,
+    `${entrega.cidade}`
+  ];
+
+  for (const endereco of tentativas) {
+    try {
+      const url = `/api/geocode?q=${encodeURIComponent(endereco + ", Brasil")}`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+      if (resp.ok && data.lat && data.lon) {
+        entrega.lat = data.lat;
+        entrega.lon = data.lon;
+        entrega.geoPrecisao = endereco === tentativas[0] ? "exata" : "aproximada";
+        salvarRotaAtual();
+        return true;
+      }
+    } catch (err) {
+      console.warn("Geocode falhou para:", endereco, err);
     }
-    console.warn("Geocode falhou para:", entrega.enderecoCompleto, data);
-    return false;
-  } catch (err) {
-    console.warn("Geocode erro:", err);
-    return false;
   }
+  return false;
 }
 
 async function retentarGeo(id) {
