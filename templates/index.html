@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Início{% endblock %}
+{% block header %}Minhas Entregas{% endblock %}
+{% block content %}
+<div class="home">
+  <button class="btn btn-primary btn-big" onclick="iniciarRota()">
+    🚚 Iniciar nova rota
+  </button>
+  <a href="/rotas" class="btn btn-secondary btn-big">
+    📋 Listar rotas anteriores
+  </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function iniciarRota() {
+  const agora = new Date();
+  const rota = {
+    id: "rota_" + agora.getTime(),
+    dataHoraInicio: agora.toISOString(),
+    status: "em_andamento",
+    entregas: []
+  };
+  const rotas = JSON.parse(localStorage.getItem("rotas") || "[]");
+  rotas.push(rota);
+  localStorage.setItem("rotas", JSON.stringify(rotas));
+  localStorage.setItem("rotaAtualId", rota.id);
+  window.location.href = "/rota";
+}
+</script>
+{% endblock %}

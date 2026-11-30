@@ -1,0 +1,96 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #f2f4f7;
+  color: #1a1a1a;
+  font-size: 16px;
+}
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #1e5eff; color: #fff;
+  padding: 14px 16px;
+  position: sticky; top: 0; z-index: 10;
+  box-shadow: 0 2px 6px rgba(0,0,0,.15);
+}
+.topbar h1 { font-size: 17px; margin: 0; font-weight: 600; }
+.topbar .back { color: #fff; text-decoration: none; font-size: 22px; width: 24px; }
+
+.container { padding: 16px; padding-bottom: 120px; max-width: 640px; margin: 0 auto; }
+
+/* Botões */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: none; border-radius: 10px; padding: 12px 16px;
+  font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none;
+  transition: transform .05s;
+}
+.btn:active { transform: scale(.98); }
+.btn-primary { background: #1e5eff; color: #fff; }
+.btn-secondary { background: #e6ecff; color: #1e5eff; }
+.btn-secundario { background: #eef0f5; color: #333; }
+.btn-big { width: 100%; padding: 18px; font-size: 17px; }
+.btn-mini { padding: 8px 12px; font-size: 13px; border-radius: 8px; }
+
+.home { display: flex; flex-direction: column; gap: 14px; margin-top: 30px; }
+
+/* Cards */
+.card {
+  background: #fff; border-radius: 12px; padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+.card h2 { font-size: 16px; margin: 0 0 12px; color: #333; }
+.card .card-linha { margin-bottom: 4px; }
+.card .small { font-size: 13px; color: #666; }
+
+/* Form */
+label { display: block; font-size: 13px; color: #555; margin: 10px 0 4px; font-weight: 500; }
+input {
+  width: 100%; padding: 12px;
+  border: 1px solid #d5d9e0; border-radius: 8px;
+  font-size: 16px; background: #fff;
+}
+input:read-only { background: #f4f6fa; color: #555; }
+.linha { display: flex; gap: 8px; }
+.linha input { flex: 1; }
+form button[type=submit] { margin-top: 16px; width: 100%; }
+
+/* Entregas */
+.card-entrega {
+  display: flex; gap: 12px; background: #fff;
+  border-radius: 10px; padding: 12px; margin-bottom: 10px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.07);
+}
+.card-entrega.concluida { opacity: .55; }
+.card-entrega .num {
+  flex-shrink: 0;
+  width: 32px; height: 32px; border-radius: 50%;
+  background: #1e5eff; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 14px;
+}
+.card-entrega.concluida .num { background: #4caf50; }
+.card-entrega .dados { flex: 1; min-width: 0; }
+.card-entrega .titulo { font-weight: 600; font-size: 14px; }
+.card-entrega .end { font-size: 13px; color: #555; margin: 4px 0 8px; }
+.card-entrega .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.tag-ok { font-size: 12px; color: #2e7d32; font-weight: 600; }
+
+.vazio { color: #888; text-align: center; padding: 20px; font-size: 14px; }
+.sep { font-size: 13px; color: #888; text-transform: uppercase; margin: 16px 0 8px; }
+.info-rota { font-size: 13px; color: #666; margin-bottom: 14px; }
+
+/* Barra inferior fixa */
+.barra-inferior {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: #fff; padding: 10px 16px;
+  border-top: 1px solid #e3e6eb;
+  display: flex; flex-direction: column; gap: 8px;
+  max-width: 640px; margin: 0 auto;
+  z-index: 20;
+}
+.barra-inferior .btn-big { padding: 14px; }
+
+.tag-pend { font-size: 12px; color: #c47a00; font-weight: 600; }

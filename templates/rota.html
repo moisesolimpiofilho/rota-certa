@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+{% block title %}Rota{% endblock %}
+{% block header %}Rota atual{% endblock %}
+{% block content %}
+
+<!-- Info da rota -->
+<div class="info-rota" id="info-rota"></div>
+
+<!-- Formulário de cadastro -->
+<section class="card" id="secao-cadastro">
+  <h2>Adicionar entrega</h2>
+  <form id="form-entrega" onsubmit="adicionarEntrega(event)">
+    <label>CEP</label>
+    <div class="linha">
+      <input type="text" id="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" required>
+      <button type="button" class="btn btn-secundario" onclick="buscarCep()">Buscar</button>
+    </div>
+
+    <label>Rua</label>
+    <input type="text" id="rua" readonly>
+
+    <label>Bairro</label>
+    <input type="text" id="bairro" readonly>
+
+    <label>Cidade / UF</label>
+    <input type="text" id="cidade" readonly>
+
+    <label>Número</label>
+    <input type="text" id="numero" inputmode="numeric" placeholder="123" required>
+
+    <label>Número do pacote</label>
+    <input type="text" id="pacote" placeholder="Ex.: 001" required>
+
+    <button type="submit" class="btn btn-primary">➕ Adicionar entrega</button>
+  </form>
+</section>
+
+<!-- Lista de entregas -->
+<section class="card">
+  <h2>Entregas da rota</h2>
+  <div id="lista-entregas"></div>
+</section>
+
+<!-- Botão otimizar -->
+<div class="barra-inferior">
+  <button class="btn btn-primary btn-big" onclick="otimizarRota()">🧭 Otimizar rota</button>
+  <button class="btn btn-secundario" onclick="finalizarRota()">✔ Finalizar rota</button>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let rotaAtual = null;
+
+// ---------- utilidades ----------
+function getRotas() {
+  return JSON.parse(localStorage.getItem("rotas") || "[]");
+}
+function salvarRotas(rotas) {
+  localStorage.setItem("rotas", JSON.stringify(rotas));
+}
+function salvarRotaAtual() {
+  const rotas = getRotas();
+  const idx = rotas.findIndex(r => r.id === rotaAtual.id);
+  if (idx >= 0) rotas[idx] = rotaAtual;
+  salvarRotas(rotas);
+}
+
+// ---------- carga inicial ----------
+function carregar() {
+  const id = localStorage.getItem("rotaAtualId");
+  const rotas = getRotas();
+  rotaAtual = rotas.find(r => r.id === id);
+  if (!rotaAtual) {
+    alert("Nenhuma rota ativa. Inicie uma nova rota.");
+    window.location.href = "/";
+    return;
+  }
+  renderInfo();
+  renderEntregas();
+}
+
+function renderInfo() {
+  const d = new Date(rotaAtual.dataHoraInicio);
+  const txt = d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  document.getElementById("info-rota").textContent = "Iniciada em: " + txt;
+}
+
+// ---------- CEP ----------
+async function buscarCep() {
+  const cep = document.getElementById("cep").value.replace(/\D/g, "");
+  if (cep.length !== 8) { alert("Digite um CEP válido"); return; }
+  const resp = await fetch(`/api/cep/${cep}`);
+  const data = await resp.json();
+  if (!resp.ok) { alert(data.erro || "Erro ao buscar CEP"); return; }
+  document.getElementById("rua").value = data.logradouro || "";
+  document.getElementById("bairro").value = data.bairro || "";
+  document.getElementById("cidade").value = `${data.localidade || ""}/${data.uf || ""}`;
+  document.getElementById("numero").focus();
+}
+
+// ---------- Adicionar entrega ----------
+function adicionarEntrega(e) {
+  e.preventDefault();
+  const cep = document.getElementById("cep").value.trim();
+  const rua = document.getElementById("rua").value.trim();
+  const bairro = document.getElementById("bairro").value.trim();
+  const cidade = document.getElementById("cidade").value.trim();
+  const numero = document.getElementById("numero").value.trim();
+  const pacote = document.getElementById("pacote").value.trim();
+
+  if (!rua || !numero || !pacote) { alert("Preencha todos os campos"); return; }
+
+  const enderecoCompleto = `${rua}, ${numero} - ${bairro}, ${cidade}, CEP ${cep}`;
+
+  const entrega = {
+    id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    cep, rua, bairro, cidade, numero, pacote,
+    enderecoCompleto,
+    concluida: false,
+    ordem: rotaAtual.entregas.length
+  };
+
+  rotaAtual.entregas.push(entrega);
+  salvarRotaAtual();
+
+  // limpa form
+  document.getElementById("form-entrega").reset();
+  document.getElementById("cep").focus();
+
+  renderEntregas();
+  // geocodifica em background (opcional, para otimização)
+  geocodificarEntrega(entrega);
+}
+
+// ---------- Geocodificação (Nominatim) ----------
+async function geocodificarEntrega(entrega) {
+  try {
+    const url = `/api/geocode?q=${encodeURIComponent(entrega.enderecoCompleto + ", Brasil")}`;
+    const resp = await fetch(url);
+    const data = await resp.json();
+    if (resp.ok && data.lat && data.lon) {
+      entrega.lat = data.lat;
+      entrega.lon = data.lon;
+      salvarRotaAtual();
+      return true;
+    }
+    console.warn("Geocode falhou para:", entrega.enderecoCompleto, data);
+    return false;
+  } catch (err) {
+    console.warn("Geocode erro:", err);
+    return false;
+  }
+}
+
+async function retentarGeo(id) {
+  const e = rotaAtual.entregas.find(x => x.id === id);
+  if (!e) return;
+  const ok = await geocodificarEntrega(e);
+  if (ok) renderEntregas();
+  else alert("Endereço não localizado. Verifique os dados.");
+}
+
+// ---------- Render lista ----------
+function renderEntregas() {
+  const container = document.getElementById("lista-entregas");
+  if (!rotaAtual.entregas.length) {
+    container.innerHTML = '<p class="vazio">Nenhuma entrega cadastrada.</p>';
+    return;
+  }
+
+  const ordenadas = [...rotaAtual.entregas].sort((a, b) => a.ordem - b.ordem);
+  const pendentes = ordenadas.filter(e => !e.concluida);
+  const concluidas = ordenadas.filter(e => e.concluida);
+
+  container.innerHTML =
+    pendentes.map((e, i) => cardEntrega(e, i + 1)).join("") +
+    (concluidas.length ? `<h3 class="sep">Concluídas</h3>` +
+      concluidas.map(e => cardEntrega(e, null)).join("") : "");
+}
+
+function cardEntrega(e, num) {
+  const gps = e.lat && e.lon
+    ? `<a class="btn btn-mini" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lon}">🗺 Maps</a>`
+    : (e.concluida
+        ? ""
+        : `<span class="tag-pend">📍 localizando...</span>
+           <button class="btn btn-mini btn-secundario" onclick="retentarGeo('${e.id}')">🔄</button>`);
+
+  const btnConcluir = e.concluida
+    ? `<span class="tag-ok">✔ Concluída</span>`
+    : `<button class="btn btn-mini btn-primary" onclick="concluir('${e.id}')">✔ Concluir</button>`;
+
+  return `
+    <div class="card-entrega ${e.concluida ? 'concluida' : ''}">
+      <div class="num">${num || "✔"}</div>
+      <div class="dados">
+        <div class="titulo">Pacote ${e.pacote}</div>
+        <div class="end">${e.enderecoCompleto}</div>
+        <div class="acoes">
+          ${btnConcluir}
+          ${gps}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Concluir ----------
+function concluir(id) {
+  const e = rotaAtual.entregas.find(x => x.id === id);
+  if (!e) return;
+  e.concluida = true;
+  // joga para o final da fila (maior ordem)
+  const maxOrdem = Math.max(...rotaAtual.entregas.map(x => x.ordem));
+  e.ordem = maxOrdem + 1;
+  salvarRotaAtual();
+  renderEntregas();
+}
+
+// ---------- Otimizar (nearest neighbor) ----------
+async function otimizarRota() {
+  const pendentes = rotaAtual.entregas.filter(e => !e.concluida);
+
+  if (pendentes.length < 2) {
+    alert("Cadastre pelo menos 2 entregas pendentes para otimizar.");
+    return;
+  }
+
+  // Re-geocodifica as que ainda não têm coordenadas
+  const semGeo = pendentes.filter(e => !e.lat || !e.lon);
+  if (semGeo.length > 0) {
+    const btn = event.target;
+    const textoOriginal = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Localizando endereços...";
+
+    for (let i = 0; i < semGeo.length; i++) {
+      btn.textContent = `Localizando ${i + 1}/${semGeo.length}...`;
+      await geocodificarEntrega(semGeo[i]);
+      // Nominatim: 1 req/s. Pequena pausa para respeitar política
+      await new Promise(r => setTimeout(r, 1100));
+    }
+
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
+  }
+
+  // Verifica de novo após tentativa
+  const comGeo = rotaAtual.entregas.filter(e => !e.concluida && e.lat && e.lon);
+  if (comGeo.length < 2) {
+    alert(
+      "Não foi possível obter coordenadas suficientes.\n\n" +
+      "Verifique se os endereços estão corretos (rua, número, bairro, cidade). " +
+      "Endereços muito genéricos ou sem número podem não ser localizados."
+    );
+    return;
+  }
+
+  // Nearest neighbor
+  const naoVisitados = [...comGeo];
+  const ordem = [];
+  let atual = naoVisitados.shift();
+  ordem.push(atual);
+
+  while (naoVisitados.length) {
+    let melhor = 0;
+    let menorDist = Infinity;
+    for (let i = 0; i < naoVisitados.length; i++) {
+      const d = distancia(atual, naoVisitados[i]);
+      if (d < menorDist) { menorDist = d; melhor = i; }
+    }
+    atual = naoVisitados.splice(melhor, 1)[0];
+    ordem.push(atual);
+  }
+
+  // Aplica nova ordem
+  ordem.forEach((e, i) => { e.ordem = i; });
+  const concluidas = rotaAtual.entregas.filter(e => e.concluida);
+  const semGeoFinal = rotaAtual.entregas.filter(e => !e.concluida && (!e.lat || !e.lon));
+  concluidas.concat(semGeoFinal).forEach((e, i) => {
+    e.ordem = ordem.length + i;
+  });
+
+  salvarRotaAtual();
+  renderEntregas();
+
+  if (semGeoFinal.length > 0) {
+    alert(`Rota otimizada! Atenção: ${semGeoFinal.length} entrega(s) sem localização ficaram no final.`);
+  } else {
+    alert("Rota otimizada!");
+  }
+}
+
+function distancia(a, b) {
+  // distância euclidiana aproximada (suficiente para ordenação)
+  const dy = (a.lat - b.lat) * 111;
+  const dx = (a.lon - b.lon) * 111 * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180);
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+// ---------- Finalizar ----------
+function finalizarRota() {
+  if (!confirm("Finalizar esta rota? Você não poderá adicionar novas entregas.")) return;
+  rotaAtual.status = "finalizada";
+  salvarRotaAtual();
+  localStorage.removeItem("rotaAtualId");
+  window.location.href = "/rotas";
+}
+
+carregar();
+</script>
+{% endblock %}
