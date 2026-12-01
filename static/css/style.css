@@ -330,6 +330,18 @@ input:focus-visible,
   border-radius: 8px;
 }
 
+.btn-acao-entrega {
+  min-height: 36px;
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--cor-primaria);
+  box-shadow: none;
+}
+
+.btn-acao-entrega:hover {
+  background: #edf4ff;
+}
+
 .home {
   display: flex;
   flex-direction: column;
@@ -351,6 +363,20 @@ input:focus-visible,
   font-size: 17px;
   margin: 0 0 14px;
   color: var(--cor-texto);
+}
+
+.card h2.titulo-entregas {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#distancia-rota {
+  color: var(--cor-primaria);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .card .card-linha {
@@ -474,6 +500,7 @@ form button[type=submit] {
 
 .card-entrega .acoes {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }

@@ -35,7 +35,7 @@
       <input type="text" id="numero" inputmode="numeric" placeholder="123" required>
 
       <label>Número do pacote</label>
-      <input type="text" id="pacote" placeholder="Ex.: 001" required>
+      <input type="number" id="pacote" inputmode="numeric" min="0" step="1" placeholder="Ex.: 1" required>
 
       <button type="submit" class="btn btn-primary">➕ Adicionar entrega</button>
     </form>
@@ -44,7 +44,10 @@
 
 <!-- Lista de entregas -->
 <section class="card">
-  <h2>Entregas da rota</h2>
+  <h2 class="titulo-entregas">
+    <span>Entregas da rota</span>
+    <span id="distancia-rota" aria-live="polite"></span>
+  </h2>
   <div id="lista-entregas"></div>
 </section>
 
@@ -193,6 +196,11 @@ async function geocodificarEntrega(entrega) {
 // ---------- Render lista ----------
 function renderEntregas() {
   const container = document.getElementById("lista-entregas");
+  const distancia = document.getElementById("distancia-rota");
+  distancia.textContent = Number.isFinite(rotaAtual.distanciaKm)
+    ? `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rotaAtual.distanciaKm)} km`
+    : "";
+
   if (!rotaAtual.entregas.length) {
     container.innerHTML = '<p class="vazio">Nenhuma entrega cadastrada.</p>';
     return;
@@ -210,7 +218,7 @@ function renderEntregas() {
 
 function cardEntrega(e, num) {
   const gps = temCoordenadasValidas(e)
-    ? `<a class="btn btn-mini" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lon}">🗺 Maps</a>`
+    ? `<a class="btn btn-mini btn-acao-entrega" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lon}">🗺 Maps</a>`
     : (e.concluida
         ? ""
         : `<span class="tag-pend">📍 localizando...</span>
@@ -218,7 +226,7 @@ function cardEntrega(e, num) {
 
   const btnConcluir = e.concluida
     ? `<span class="tag-ok">✔ Concluída</span>`
-    : `<button class="btn btn-mini btn-primary" onclick="concluir('${e.id}')">✔ Concluir</button>`;
+    : `<button class="btn btn-mini btn-acao-entrega" onclick="concluir('${e.id}')">✔ Concluir</button>`;
 
   return `
     <div class="card-entrega ${e.concluida ? 'concluida' : ''}">
