@@ -2,15 +2,16 @@
 <html lang="pt-br">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1e5eff">
   <title>{% block title %}Entregas{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
   <header class="topbar">
-    <a href="/" class="back">←</a>
+    {% block header_left %}<a href="/" class="back" aria-label="Voltar ao início">←</a>{% endblock %}
     <h1>{% block header %}Entregas{% endblock %}</h1>
-    <span></span>
+    {% block header_action %}<span class="topbar-placeholder" aria-hidden="true"></span>{% endblock %}
   </header>
   <main class="container">
     {% block content %}{% endblock %}

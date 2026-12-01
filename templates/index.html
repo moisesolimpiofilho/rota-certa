@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Início{% endblock %}
 {% block header %}Minhas Entregas{% endblock %}
+{% block header_left %}<span class="topbar-placeholder" aria-hidden="true"></span>{% endblock %}
+{% block header_action %}
+<button type="button" class="topbar-action" onclick="iniciarRota()"
+        aria-label="Iniciar nova rota" title="Iniciar nova rota">+</button>
+{% endblock %}
 {% block content %}
-<div class="home">
-  <button class="btn btn-primary btn-big" onclick="iniciarRota()">
-    🚚 Iniciar nova rota
-  </button>
-  <a href="/rotas" class="btn btn-secondary btn-big">
-    📋 Listar rotas anteriores
-  </a>
-</div>
+<section class="secao-rotas" aria-labelledby="titulo-rotas">
+  <h2 id="titulo-rotas">Suas rotas</h2>
+  {% include "_lista_rotas.html" %}
+</section>
 {% endblock %}
 
 {% block scripts %}

@@ -2,46 +2,5 @@
 {% block title %}Rotas anteriores{% endblock %}
 {% block header %}Rotas anteriores{% endblock %}
 {% block content %}
-<div id="lista-rotas"></div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-function formatarData(iso) {
-  const d = new Date(iso);
-  return d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-}
-
-function render() {
-  const rotas = JSON.parse(localStorage.getItem("rotas") || "[]");
-  const container = document.getElementById("lista-rotas");
-
-  if (rotas.length === 0) {
-    container.innerHTML = '<p class="vazio">Nenhuma rota cadastrada ainda.</p>';
-    return;
-  }
-
-  // mais recentes primeiro
-  rotas.sort((a, b) => new Date(b.dataHoraInicio) - new Date(a.dataHoraInicio));
-
-  container.innerHTML = rotas.map(r => {
-    const concluidas = r.entregas.filter(e => e.concluida).length;
-    const status = r.status === "finalizada" ? "✅ Finalizada" : "🚚 Em andamento";
-    return `
-      <div class="card" onclick="abrirRota('${r.id}')">
-        <div class="card-linha"><strong>${formatarData(r.dataHoraInicio)}</strong></div>
-        <div class="card-linha small">${status}</div>
-        <div class="card-linha small">${concluidas}/${r.entregas.length} entregas concluídas</div>
-      </div>
-    `;
-  }).join("");
-}
-
-function abrirRota(id) {
-  localStorage.setItem("rotaAtualId", id);
-  window.location.href = "/rota";
-}
-
-render();
-</script>
+{% include "_lista_rotas.html" %}
 {% endblock %}

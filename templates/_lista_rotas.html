@@ -1,0 +1,48 @@
+<div id="lista-rotas"></div>
+
+<script>
+function formatarData(iso) {
+  const d = new Date(iso);
+  return d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function renderRotas() {
+  const rotas = JSON.parse(localStorage.getItem("rotas") || "[]");
+  const container = document.getElementById("lista-rotas");
+
+  if (rotas.length === 0) {
+    container.innerHTML = '<p class="vazio">Nenhuma rota cadastrada. Toque no + no topo para iniciar sua primeira rota.</p>';
+    return;
+  }
+
+  rotas.sort((a, b) => new Date(b.dataHoraInicio) - new Date(a.dataHoraInicio));
+
+  container.innerHTML = rotas.map(r => {
+    const concluidas = r.entregas.filter(e => e.concluida).length;
+    const finalizada = r.status === "finalizada";
+    const status = finalizada ? "Finalizada" : "Em andamento";
+    const classeStatus = finalizada ? "finalizada" : "andamento";
+    return `
+      <button type="button" class="rota-item" onclick="abrirRota('${r.id}')">
+        <span class="rota-item-cabecalho">
+          <strong>${formatarData(r.dataHoraInicio)}</strong>
+          <span class="rota-item-seta" aria-hidden="true">›</span>
+        </span>
+        <span class="rota-item-detalhes">
+          <span class="rota-status ${classeStatus}">
+            <span class="rota-status-ponto" aria-hidden="true"></span>${status}
+          </span>
+          <span class="rota-progresso">${concluidas} de ${r.entregas.length} entregas concluídas</span>
+        </span>
+      </button>
+    `;
+  }).join("");
+}
+
+function abrirRota(id) {
+  localStorage.setItem("rotaAtualId", id);
+  window.location.href = "/rota";
+}
+
+renderRotas();
+</script>
