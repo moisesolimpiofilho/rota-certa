@@ -157,6 +157,11 @@ function adicionarEntrega(e) {
 }
 
 // ---------- Geocodificação via backend com fallback ----------
+function temCoordenadasValidas(entrega) {
+  return Number.isFinite(entrega.lat) && entrega.lat >= -90 && entrega.lat <= 90
+    && Number.isFinite(entrega.lon) && entrega.lon >= -180 && entrega.lon <= 180;
+}
+
 async function geocodificarEntrega(entrega) {
   const tentativas = [
     `${entrega.rua}, ${entrega.numero} - ${entrega.bairro}, ${entrega.cidade}`,
@@ -170,7 +175,7 @@ async function geocodificarEntrega(entrega) {
       const url = `/api/geocode?q=${encodeURIComponent(endereco + ", Brasil")}`;
       const resp = await fetch(url);
       const data = await resp.json();
-      if (resp.ok && data.lat && data.lon) {
+      if (resp.ok && temCoordenadasValidas(data)) {
         entrega.lat = data.lat;
         entrega.lon = data.lon;
         salvarRotaAtual();
@@ -202,7 +207,7 @@ function renderEntregas() {
 }
 
 function cardEntrega(e, num) {
-  const gps = e.lat && e.lon
+  const gps = temCoordenadasValidas(e)
     ? `<a class="btn btn-mini" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lon}">🗺 Maps</a>`
     : (e.concluida
         ? ""
@@ -247,83 +252,132 @@ function concluir(id) {
   renderEntregas();
 }
 
-// ---------- Otimizar (nearest neighbor) ----------
+function obterLocalizacaoAtual() {
+  if (!navigator.geolocation) {
+    return Promise.reject(new Error(
+      "A localização não está disponível. Acesse o aplicativo por HTTPS e permita o uso do GPS."
+    ));
+  }
+
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      posicao => resolve({
+        lat: posicao.coords.latitude,
+        lon: posicao.coords.longitude
+      }),
+      erro => {
+        const mensagens = {
+          1: "Permita o acesso à localização para otimizar a rota.",
+          2: "Não foi possível obter sua localização. Verifique o GPS e tente novamente.",
+          3: "A solicitação de localização expirou. Tente novamente."
+        };
+        reject(new Error(mensagens[erro.code] || "Não foi possível obter sua localização."));
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+}
+
+// ---------- Otimizar a partir da localização atual ----------
 async function otimizarRota(ev) {
   const pendentes = rotaAtual.entregas.filter(e => !e.concluida);
-
   if (pendentes.length < 2) {
     alert("Cadastre pelo menos 2 entregas pendentes para otimizar.");
     return;
   }
 
-  const semGeo = pendentes.filter(e => !e.lat || !e.lon);
-  if (semGeo.length > 0) {
-    const btn = ev && ev.target ? ev.target : null;
-    let textoOriginal = "";
-    if (btn) {
-      textoOriginal = btn.textContent;
-      btn.disabled = true;
-    }
+  const btn = ev && ev.currentTarget ? ev.currentTarget : null;
+  const textoOriginal = btn ? btn.textContent : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Obtendo localização...";
+  }
 
+  try {
+    const origem = await obterLocalizacaoAtual();
+    const semGeo = pendentes.filter(e => !temCoordenadasValidas(e));
     for (let i = 0; i < semGeo.length; i++) {
       if (btn) btn.textContent = `Localizando ${i + 1}/${semGeo.length}...`;
       await geocodificarEntrega(semGeo[i]);
-      await new Promise(r => setTimeout(r, 1100)); // respeita limite Nominatim
+      if (i < semGeo.length - 1) {
+        await new Promise(r => setTimeout(r, 1100));
+      }
     }
 
+    const comGeo = pendentes.filter(temCoordenadasValidas);
+    if (comGeo.length < 2) {
+      throw new Error(
+        "Não foi possível obter coordenadas suficientes.\n\n" +
+        "Verifique se os endereços estão corretos (rua, número, bairro, cidade). " +
+        "Endereços muito genéricos ou sem número podem não ser localizados."
+      );
+    }
+
+    if (btn) btn.textContent = "Calculando rota...";
+    const resposta = await fetch("/api/rota/otimizar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        origem,
+        entregas: rotaAtual.entregas.map(entrega => {
+          const localizada = temCoordenadasValidas(entrega);
+          return {
+            id: entrega.id,
+            lat: localizada ? entrega.lat : null,
+            lon: localizada ? entrega.lon : null,
+            concluida: entrega.concluida
+          };
+        })
+      })
+    });
+    const resultado = await resposta.json();
+    if (!resposta.ok) {
+      throw new Error(resultado.erro || "Não foi possível otimizar a rota.");
+    }
+
+    const idsLocalizados = new Set(comGeo.map(e => e.id));
+    const idsNaoLocalizados = new Set(semGeo.map(e => e.id));
+    if (
+      !Array.isArray(resultado.ordem)
+      || resultado.ordem.length !== idsLocalizados.size
+      || resultado.ordem.some(id => !idsLocalizados.has(id))
+      || new Set(resultado.ordem).size !== resultado.ordem.length
+      || !Array.isArray(resultado.sem_localizacao)
+      || resultado.sem_localizacao.length !== idsNaoLocalizados.size
+      || resultado.sem_localizacao.some(id => !idsNaoLocalizados.has(id))
+      || new Set(resultado.sem_localizacao).size !== resultado.sem_localizacao.length
+    ) {
+      throw new Error("O servidor retornou uma ordem de rota inválida.");
+    }
+
+    const porId = new Map(comGeo.map(e => [e.id, e]));
+    resultado.ordem.forEach((id, i) => {
+      porId.get(id).ordem = i;
+    });
+
+    semGeo
+      .sort((a, b) => a.ordem - b.ordem)
+      .forEach((entrega, i) => {
+        entrega.ordem = resultado.ordem.length + i;
+      });
+
+    salvarRotaAtual();
+    renderEntregas();
+
+    if (semGeo.length > 0) {
+      alert(`Rota otimizada! Atenção: ${semGeo.length} entrega(s) sem localização ficaram no final.`);
+    } else {
+      alert("Rota otimizada!");
+    }
+  } catch (erro) {
+    console.error("Falha ao otimizar a rota:", erro);
+    alert(erro instanceof Error ? erro.message : "Não foi possível otimizar a rota.");
+  } finally {
     if (btn) {
       btn.disabled = false;
       btn.textContent = textoOriginal;
     }
   }
-
-  const comGeo = rotaAtual.entregas.filter(e => !e.concluida && e.lat && e.lon);
-  if (comGeo.length < 2) {
-    alert(
-      "Não foi possível obter coordenadas suficientes.\n\n" +
-      "Verifique se os endereços estão corretos (rua, número, bairro, cidade). " +
-      "Endereços muito genéricos ou sem número podem não ser localizados."
-    );
-    return;
-  }
-
-  const naoVisitados = [...comGeo];
-  const ordem = [];
-  let atual = naoVisitados.shift();
-  ordem.push(atual);
-
-  while (naoVisitados.length) {
-    let melhor = 0;
-    let menorDist = Infinity;
-    for (let i = 0; i < naoVisitados.length; i++) {
-      const d = distancia(atual, naoVisitados[i]);
-      if (d < menorDist) { menorDist = d; melhor = i; }
-    }
-    atual = naoVisitados.splice(melhor, 1)[0];
-    ordem.push(atual);
-  }
-
-  ordem.forEach((e, i) => { e.ordem = i; });
-  const concluidas = rotaAtual.entregas.filter(e => e.concluida);
-  const semGeoFinal = rotaAtual.entregas.filter(e => !e.concluida && (!e.lat || !e.lon));
-  concluidas.concat(semGeoFinal).forEach((e, i) => {
-    e.ordem = ordem.length + i;
-  });
-
-  salvarRotaAtual();
-  renderEntregas();
-
-  if (semGeoFinal.length > 0) {
-    alert(`Rota otimizada! Atenção: ${semGeoFinal.length} entrega(s) sem localização ficaram no final.`);
-  } else {
-    alert("Rota otimizada!");
-  }
-}
-
-function distancia(a, b) {
-  const dy = (a.lat - b.lat) * 111;
-  const dx = (a.lon - b.lon) * 111 * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180);
-  return Math.sqrt(dx * dx + dy * dy);
 }
 
 // ---------- Finalizar ----------
