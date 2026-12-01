@@ -9,6 +9,7 @@
 {% block content %}
 <section class="secao-rotas" aria-labelledby="titulo-rotas">
   <h2 id="titulo-rotas">Suas rotas</h2>
+  {% set permitir_remocao = true %}
   {% include "_lista_rotas.html" %}
 </section>
 {% endblock %}

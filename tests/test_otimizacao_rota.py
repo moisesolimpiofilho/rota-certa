@@ -24,7 +24,11 @@ class OtimizacaoRotaTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json,
-            {"ordem": ["perto", "longe", "mais-longe"], "sem_localizacao": []},
+            {
+                "ordem": ["perto", "longe", "mais-longe"],
+                "sem_localizacao": [],
+                "distancia_km": 333.58,
+            },
         )
 
     def test_ignores_completed_deliveries_and_reports_pending_without_location(self):
@@ -44,6 +48,7 @@ class OtimizacaoRotaTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json["ordem"], ["a", "b"])
         self.assertEqual(response.json["sem_localizacao"], ["sem-localizacao"])
+        self.assertEqual(response.json["distancia_km"], 222.39)
 
     def test_rejects_invalid_current_location(self):
         response = self.client.post(

@@ -116,9 +116,20 @@ def otimizar_rota():
             "erro": "São necessárias pelo menos 2 entregas pendentes com localização.",
         }), 400
 
+    ordem = ordenar_entregas(origem, localizadas)
+    entregas_por_id = {entrega["id"]: entrega for entrega in localizadas}
+    ponto_atual = origem
+    distancia_total = 0
+
+    for identificador in ordem:
+        proxima_entrega = entregas_por_id[identificador]
+        distancia_total += distancia_em_km(ponto_atual, proxima_entrega)
+        ponto_atual = proxima_entrega
+
     return jsonify({
-        "ordem": ordenar_entregas(origem, localizadas),
+        "ordem": ordem,
         "sem_localizacao": sem_localizacao,
+        "distancia_km": round(distancia_total, 2),
     })
 
 

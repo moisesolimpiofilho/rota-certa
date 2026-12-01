@@ -1,4 +1,4 @@
-<div id="lista-rotas"></div>
+<div id="lista-rotas" data-permitir-remocao="{{ 'true' if permitir_remocao|default(false) else 'false' }}"></div>
 
 <script>
 function formatarData(iso) {
@@ -6,9 +6,17 @@ function formatarData(iso) {
   return d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
+function formatarDistancia(km) {
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(km);
+}
+
 function renderRotas() {
   const rotas = JSON.parse(localStorage.getItem("rotas") || "[]");
   const container = document.getElementById("lista-rotas");
+  const permitirRemocao = container.dataset.permitirRemocao === "true";
 
   if (rotas.length === 0) {
     container.innerHTML = '<p class="vazio">Nenhuma rota cadastrada. Toque no + no topo para iniciar sua primeira rota.</p>';
@@ -22,21 +30,53 @@ function renderRotas() {
     const finalizada = r.status === "finalizada";
     const status = finalizada ? "Finalizada" : "Em andamento";
     const classeStatus = finalizada ? "finalizada" : "andamento";
+    const distancia = Number.isFinite(r.distanciaKm) && r.distanciaKm >= 0
+      ? `<span class="rota-distancia" title="Estimativa em linha reta desde sua localização atual">${formatarDistancia(r.distanciaKm)} km estimados</span>`
+      : `<span class="rota-distancia sem-calculo">Ainda não otimizada</span>`;
+    const botaoRemover = permitirRemocao
+      ? `<button type="button" class="rota-item-remover" onclick="removerRota('${r.id}')"
+           aria-label="Remover rota de ${formatarData(r.dataHoraInicio)}" title="Remover rota">🗑</button>`
+      : "";
+
     return `
-      <button type="button" class="rota-item" onclick="abrirRota('${r.id}')">
-        <span class="rota-item-cabecalho">
-          <strong>${formatarData(r.dataHoraInicio)}</strong>
-          <span class="rota-item-seta" aria-hidden="true">›</span>
-        </span>
-        <span class="rota-item-detalhes">
-          <span class="rota-status ${classeStatus}">
-            <span class="rota-status-ponto" aria-hidden="true"></span>${status}
+      <article class="rota-item">
+        <button type="button" class="rota-item-abrir" onclick="abrirRota('${r.id}')">
+          <span class="rota-item-cabecalho">
+            <strong>${formatarData(r.dataHoraInicio)}</strong>
+            <span class="rota-item-seta" aria-hidden="true">›</span>
           </span>
-          <span class="rota-progresso">${concluidas} de ${r.entregas.length} entregas concluídas</span>
-        </span>
-      </button>
+          <span class="rota-item-detalhes">
+            <span class="rota-status ${classeStatus}">
+              <span class="rota-status-ponto" aria-hidden="true"></span>${status}
+            </span>
+            <span class="rota-progresso">${concluidas} de ${r.entregas.length} entregas concluídas</span>
+            ${distancia}
+          </span>
+        </button>
+        ${botaoRemover}
+      </article>
     `;
   }).join("");
+}
+
+function removerRota(id) {
+  const rotas = JSON.parse(localStorage.getItem("rotas") || "[]");
+  const rota = rotas.find(item => item.id === id);
+  if (!rota) {
+    alert("A rota não foi encontrada.");
+    renderRotas();
+    return;
+  }
+
+  if (!confirm(`Remover a rota de ${formatarData(rota.dataHoraInicio)}? Esta ação não pode ser desfeita.`)) {
+    return;
+  }
+
+  localStorage.setItem("rotas", JSON.stringify(rotas.filter(item => item.id !== id)));
+  if (localStorage.getItem("rotaAtualId") === id) {
+    localStorage.removeItem("rotaAtualId");
+  }
+  renderRotas();
 }
 
 function abrirRota(id) {

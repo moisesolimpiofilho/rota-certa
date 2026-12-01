@@ -147,6 +147,7 @@ function adicionarEntrega(e) {
   };
 
   rotaAtual.entregas.push(entrega);
+  delete rotaAtual.distanciaKm;
   salvarRotaAtual();
 
   document.getElementById("form-entrega").reset();
@@ -178,6 +179,7 @@ async function geocodificarEntrega(entrega) {
       if (resp.ok && temCoordenadasValidas(data)) {
         entrega.lat = data.lat;
         entrega.lon = data.lon;
+        delete rotaAtual.distanciaKm;
         salvarRotaAtual();
         return true;
       }
@@ -346,6 +348,8 @@ async function otimizarRota(ev) {
       || resultado.sem_localizacao.length !== idsNaoLocalizados.size
       || resultado.sem_localizacao.some(id => !idsNaoLocalizados.has(id))
       || new Set(resultado.sem_localizacao).size !== resultado.sem_localizacao.length
+      || !Number.isFinite(resultado.distancia_km)
+      || resultado.distancia_km < 0
     ) {
       throw new Error("O servidor retornou uma ordem de rota inválida.");
     }
@@ -361,11 +365,15 @@ async function otimizarRota(ev) {
         entrega.ordem = resultado.ordem.length + i;
       });
 
+    rotaAtual.distanciaKm = resultado.distancia_km;
     salvarRotaAtual();
     renderEntregas();
 
     if (semGeo.length > 0) {
-      alert(`Rota otimizada! Atenção: ${semGeo.length} entrega(s) sem localização ficaram no final.`);
+      alert(
+        `Rota otimizada! Atenção: ${semGeo.length} entrega(s) sem localização ficaram no final ` +
+        "e não entraram no cálculo dos quilômetros."
+      );
     } else {
       alert("Rota otimizada!");
     }
