@@ -139,7 +139,7 @@ function adicionarEntrega(e) {
 
   if (!rua || !numero || !pacote) { alert("Preencha todos os campos"); return; }
 
-  const enderecoCompleto = `${rua}, ${numero} - ${bairro}, ${cidade}`;
+  const enderecoCompleto = `${rua}, ${numero} - ${bairro}, ${cidade}, CEP ${cep}`;
 
   const entrega = {
     id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -167,11 +167,10 @@ function temCoordenadasValidas(entrega) {
 }
 
 async function geocodificarEntrega(entrega) {
+  const cep = entrega.cep ? `, CEP ${entrega.cep}` : "";
   const tentativas = [
-    `${entrega.rua}, ${entrega.numero} - ${entrega.bairro}, ${entrega.cidade}`,
-    `${entrega.rua}, ${entrega.bairro}, ${entrega.cidade}`,
-    `${entrega.bairro}, ${entrega.cidade}`,
-    `${entrega.cidade}`
+    `${entrega.rua}, ${entrega.numero}, ${entrega.bairro}, ${entrega.cidade}${cep}`,
+    `${entrega.rua}, ${entrega.numero}, ${entrega.bairro}, ${entrega.cidade}`,
   ];
 
   for (const endereco of tentativas) {
@@ -217,8 +216,13 @@ function renderEntregas() {
 }
 
 function cardEntrega(e, num) {
+  let enderecoMapa = e.enderecoCompleto
+    || `${e.rua || ""}, ${e.numero || ""} - ${e.bairro || ""}, ${e.cidade || ""}${e.cep ? `, CEP ${e.cep}` : ""}`;
+  if (e.cep && !enderecoMapa.includes(e.cep)) {
+    enderecoMapa += `, CEP ${e.cep}`;
+  }
   const gps = temCoordenadasValidas(e)
-    ? `<a class="btn btn-mini btn-acao-entrega" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lon}">🗺 Maps</a>`
+    ? `<a class="btn btn-mini btn-acao-entrega" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(enderecoMapa + ", Brasil")}">🗺 Maps</a>`
     : (e.concluida
         ? ""
         : `<span class="tag-pend">📍 localizando...</span>

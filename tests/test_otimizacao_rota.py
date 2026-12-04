@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from app import app
 
@@ -61,6 +62,22 @@ class OtimizacaoRotaTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("localização atual", response.json["erro"])
+
+    @patch("app.requests.get")
+    def test_geocode_restricts_results_to_brazil(self, mock_get):
+        mock_get.return_value.json.return_value = [{
+            "lat": "-8.0476",
+            "lon": "-34.8770",
+            "display_name": "Rua Teste, Recife, Pernambuco, Brasil",
+        }]
+
+        response = self.client.get("/api/geocode?q=Rua%20Teste%2C%20Recife")
+
+        self.assertEqual(response.status_code, 200)
+        mock_get.assert_called_once()
+        _, kwargs = mock_get.call_args
+        self.assertEqual(kwargs["params"]["countrycodes"], "br")
+        self.assertEqual(kwargs["params"]["addressdetails"], 1)
 
 
 if __name__ == "__main__":
